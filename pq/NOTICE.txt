@@ -1,0 +1,18 @@
+Third-party code bundled into /pq/main.js (see main.js.LEGAL.txt for the license texts esbuild found):
+
+- @noble/ciphers 2.2.0 (MIT)
+- @noble/curves 2.2.0 (MIT)
+- @noble/hashes 1.6.1 (MIT)
+- @noble/post-quantum 0.6.1 (MIT)
+- @scure/base 1.2.6 (MIT)
+- @scure/bip32 1.7.0 (MIT)
+- @scure/bip39 1.6.0 (MIT)
+- @scure/starknet 1.1.0 (MIT)
+- @starknet-io/starknet-types-0101 0.10.2 (MIT)
+- @starknet-io/starknet-types-0104 0.10.4 (MIT)
+- @starknet-io/starknet-types-09 0.9.2 (MIT)
+- lossless-json 4.3.4 (MIT)
+- starknet 10.8.0 (MIT)
+
+Adapted from starknet-pq-account (https://github.com/0xjuno/starknet-pq-account), MIT License,
+Copyright (c) 2026 starknet-pq-account contributors: src/falcon.js, src/keys.js, src/kit.js, src/falcon_ntt_roots.json.

@@ -191,7 +191,9 @@ function render(r,source){
   const share=el("button","linkbtn","Copy link to this result");share.type="button";
   share.addEventListener("click",()=>{const u=location.origin+location.pathname+"?a="+r.address;const done=m=>{share.textContent=m;setTimeout(()=>{share.textContent="Copy link to this result";},2200);};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>done("Link copied"),()=>done("Copy failed. Use the address bar."));else done("Copy failed. Use the address bar.");});
-  foot.appendChild(share);out.appendChild(foot);
+  foot.appendChild(share);
+  if(v.level==="warn"&&$("upgrade")){const up=el("a","linkbtn","Rehearse the upgrade on Sepolia");up.href="#upgrade";foot.appendChild(up);}
+  out.appendChild(foot);
   $("srcline").textContent=source;
   if(still)drawBloch(0);
 }

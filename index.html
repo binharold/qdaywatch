@@ -34,7 +34,7 @@
         <button class="go" id="go" type="submit">Measure</button>
       </form>
       <div class="samples" id="samples"><span>Try a sample:</span></div>
-      <p class="privacy">No wallet connection and no signature request. The address is sent only to Starknet RPC nodes to read public data. Nothing is stored.</p>
+      <p class="privacy">The scanner needs no wallet connection and no signature request. The address is sent only to Starknet RPC nodes to read public data. Nothing is stored.</p>
     </div>
   </header>
   <figure class="curvefig">
@@ -48,6 +48,94 @@
   <div class="plate" id="out" aria-live="polite"></div>
   <p class="cap"><b>Figure 2.</b> <span id="srcline">Readout.</span> On the sphere, north is <span class="ket">|safe⟩</span> and south is <span class="ket">|exposed⟩</span>. Upgradable accounts precess below the equator.</p>
 </figure></div>
+
+<div class="inner"><section id="upgrade" class="col" aria-labelledby="upgrade-h">
+  <h2 class="sec" id="upgrade-h"><span class="num">Testnet demo · Starknet Sepolia</span>Make an account quantum-safe</h2>
+  <p>A Starknet account is a contract, so it can replace the code that checks its signatures and keep its address and funds. This demo upgrades a <b>Sepolia</b> account in place to a hybrid check. From then on every transaction needs two signatures over the same hash: Stark-curve ECDSA <i>and</i> Falcon-512. Breaking the curve key with Shor's algorithm is no longer enough to move the funds, and neither is a flaw in the newer Falcon code on its own.</p>
+  <div class="caution" role="note" aria-labelledby="caution-h">
+    <p class="caution-h" id="caution-h">Read this before you start</p>
+    <ul>
+      <li><b>Sepolia testnet only.</b> The page refuses mainnet. Use a test account that holds nothing of value.</li>
+      <li><b>Experimental, unaudited code.</b> The account contract is <a href="https://github.com/0xjuno/starknet-pq-account">starknet-pq-account</a>, and its Falcon-512 verifier comes from OpenZeppelin's <a href="https://github.com/OpenZeppelin/cairo-pq-verifiers">cairo-pq-verifiers</a>. Both are marked experimental and unaudited. This site is not affiliated with either project.</li>
+      <li><b>Your wallet cannot sign for the account afterwards.</b> Ready (Argent X) and Braavos do not support Falcon signatures yet. After the upgrade, only the 24 words this page creates can move the account's funds, through this page.</li>
+      <li><b>Wallet protections do not carry over.</b> Argent guardians, Braavos withdrawal limits, session keys and paymasters stop working on the upgraded account.</li>
+      <li><b>Lose the words, lose the account.</b> The keys are made in this browser tab and never leave it. Nothing is stored or sent anywhere.</li>
+    </ul>
+    <label class="ack"><input type="checkbox" id="pq-ack"> <span>I understand, and I am using a Sepolia test account with nothing of value on it.</span></label>
+  </div>
+
+  <ol class="steps">
+    <li id="pq-s1" data-state="todo"><span class="sn">01</span><div class="sb">
+      <b>Connect a wallet on Sepolia</b>
+      <p>Ready (Argent X) or Braavos, switched to the Sepolia network. The wallet signs one transaction: the upgrade.</p>
+      <div class="acts"><button type="button" class="go" id="pq-connect" disabled>Connect wallet</button></div>
+      <div class="wallets" id="pq-wallets" hidden></div>
+      <p class="st" id="pq-s1-out" aria-live="polite"></p>
+    </div></li>
+    <li id="pq-s2" data-state="todo"><span class="sn">02</span><div class="sb">
+      <b>Check the account</b>
+      <p>Reads the account's wallet type, owner and STRK balance from Sepolia, and whether it can be upgraded here.</p>
+      <dl class="readings" id="pq-acct" hidden></dl>
+      <label class="ack" id="pq-drops" hidden><input type="checkbox" id="pq-drops-ok"> <span id="pq-drops-text"></span></label>
+      <p class="st" id="pq-s2-out" aria-live="polite"></p>
+    </div></li>
+    <li id="pq-s3" data-state="todo"><span class="sn">03</span><div class="sb">
+      <b>Create post-quantum keys</b>
+      <p>Creates 24 new recovery words in this tab and derives two keys from them: a new Stark-curve key and a Falcon-512 key. These are not your wallet's words, and this page never asks for those.</p>
+      <div class="acts"><button type="button" class="go" id="pq-gen" disabled>Create keys</button></div>
+      <ol class="words" id="pq-words" hidden></ol>
+      <div class="acts" id="pq-words-acts" hidden>
+        <button type="button" class="ghost" id="pq-copy">Copy words</button>
+        <button type="button" class="ghost" id="pq-download">Download backup file</button>
+        <button type="button" class="ghost" id="pq-hide" hidden>Show words</button>
+      </div>
+      <p class="st" id="pq-s3-out" aria-live="polite"></p>
+    </div></li>
+    <li id="pq-s4" data-state="todo"><span class="sn">04</span><div class="sb">
+      <b>Prove you saved them</b>
+      <p>Type the words at the positions below. The upgrade unlocks when all three match.</p>
+      <div class="quiz" id="pq-quiz" hidden></div>
+      <p class="st" id="pq-s4-out" aria-live="polite"></p>
+    </div></li>
+    <li id="pq-s5" data-state="todo"><span class="sn">05</span><div class="sb">
+      <b>Upgrade the account</b>
+      <p>The page first runs the upgrade in a Sepolia simulation, so nothing is sent if it would fail. Then your wallet asks you to sign one transaction with the account's current key. It costs about 1 to 3 STRK of test gas.</p>
+      <div class="acts"><button type="button" class="go" id="pq-upgrade" disabled>Upgrade to ECDSA + Falcon-512</button></div>
+      <p class="st" id="pq-s5-out" aria-live="polite"></p>
+    </div></li>
+    <li id="pq-s6" data-state="todo"><span class="sn">06</span><div class="sb">
+      <b>Use it with the new keys</b>
+      <p>Reads the keys back from the chain, then signs a STRK transfer in this tab with both keys. A second button tries the same transfer with the ECDSA signature alone, as an attacker who broke the curve key would. The account refuses it, and that check costs nothing.</p>
+    </div></li>
+  </ol>
+
+  <details class="restore" id="pq-restore">
+    <summary>Already upgraded? Use the account with your 24 words</summary>
+    <div class="restore-b">
+      <label for="pq-r-addr">Account address on Sepolia</label>
+      <input type="text" id="pq-r-addr" placeholder="0x…" autocomplete="off" spellcheck="false">
+      <label for="pq-r-words">Recovery words</label>
+      <textarea id="pq-r-words" rows="3" autocomplete="off" spellcheck="false" placeholder="24 words separated by spaces"></textarea>
+      <div class="acts"><button type="button" class="go" id="pq-r-load" disabled>Load the account</button></div>
+      <p class="st" id="pq-r-out" aria-live="polite"></p>
+    </div>
+  </details>
+
+  <div class="plate use" id="pq-use" hidden>
+    <div class="vtext"><div class="state" id="pq-use-ket">|quantum-safe⟩</div><p id="pq-use-lede"></p></div>
+    <dl class="readings" id="pq-use-read"></dl>
+    <div class="send">
+      <label>Send to<input type="text" id="pq-to" autocomplete="off" spellcheck="false"></label>
+      <label>Amount, STRK<input type="text" id="pq-amt" value="0.01" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <div class="acts">
+      <button type="button" class="go" id="pq-send">Sign with ECDSA + Falcon and send</button>
+      <button type="button" class="ghost" id="pq-attack">Try ECDSA only</button>
+    </div>
+    <p class="st" id="pq-use-out" aria-live="polite"></p>
+  </div>
+  <p class="cap">Signing, key creation and the upgrade run in this page with <a href="https://github.com/starknet-io/starknet.js">starknet.js</a> and <a href="https://github.com/paulmillr/noble-post-quantum">@noble/post-quantum</a>, loaded only when you press a button. The words follow starknet-pq-account's backup profile v0.1, so that project's tools can restore the same keys.</p>
+</section></div>
 
 <div class="inner"><section id="why" class="col">
   <h2 class="sec"><span class="num">§ 1</span>Why now</h2>
@@ -181,11 +269,13 @@
     <li>Upgradable means the contract has an upgrade entrypoint. Whether your wallet offers a post-quantum class yet is up to the wallet.</li>
     <li>Falcon detection has not been tested against a live account, because no public mainnet Falcon account address was found. Published Falcon account code is still marked experimental and unaudited.</li>
     <li>No one knows when a machine able to break these keys will exist. This shows exposure, not a date.</li>
+    <li>The upgrade demo runs on Sepolia only, with experimental, unaudited contracts. Its signing keys live in page memory while the tab is open, so a compromised page could leak them; real wallets should sign inside the wallet.</li>
   </ul>
 </section></div>
 
 <div class="inner"><footer class="col"><p>Independent demo. Not affiliated with Starknet, StarkWare, the Starknet Foundation, or any wallet named here. Not a security audit or financial advice.</p></footer></div>
 </div>
 <script src="/app.js" defer></script>
+<script type="module" src="/pq/boot.js"></script>
 </body>
 </html>
