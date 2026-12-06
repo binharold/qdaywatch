@@ -197,8 +197,28 @@ function render(r,source){
   $("srcline").textContent=source;
   if(still)drawBloch(0);
 }
-function message(t){const out=$("out");out.textContent="";blochCv=null;out.appendChild(el("p","msg",t));$("srcline").textContent="No reading.";}
+function message(t){hideOffer();const out=$("out");out.textContent="";blochCv=null;out.appendChild(el("p","msg",t));$("srcline").textContent="No reading.";}
 function mark(a){document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.a===a)));}
+
+/* After a scan the visitor asked for, a small card offers the Sepolia rehearsal when the account can upgrade. */
+let offerOff=false,offerT=0;
+function hideOffer(){clearTimeout(offerT);const o=$("offer");if(o){o.hidden=true;$("offer-t").textContent="";}}
+function closeOffer(){offerOff=true;hideOffer();}
+function offer(r){
+  hideOffer();const s=$("upgrade");
+  if(!s||!$("offer")||offerOff||verdict(r).level!=="warn")return;
+  const me=scanNo;
+  offerT=setTimeout(()=>{const b=s.getBoundingClientRect();if(me!==scanNo||offerOff||(b.top<innerHeight&&b.bottom>0))return;
+    $("offer").hidden=false;$("offer-t").append("Make this account ",el("span","nw","quantum-safe?"));},700);
+}
+if($("offer")&&$("upgrade")){
+  $("offer-go").addEventListener("click",()=>{closeOffer();const s=$("upgrade");s.scrollIntoView({behavior:still?"auto":"smooth",block:"start"});
+    s.classList.remove("flash");void s.offsetWidth;s.classList.add("flash");setTimeout(()=>s.classList.remove("flash"),1900);
+    const h=$("upgrade-h");h.tabIndex=-1;h.focus({preventScroll:true});});
+  $("offer-no").addEventListener("click",closeOffer);$("offer-x").addEventListener("click",closeOffer);
+  addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("offer").hidden)closeOffer();});
+  if("IntersectionObserver" in window)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!$("offer").hidden)closeOffer();},{threshold:.15}).observe($("upgrade"));
+}
 
 let scanNo=0;
 async function scan(raw){
@@ -209,10 +229,10 @@ async function scan(raw){
   $("go").disabled=true;$("go").textContent="Measuring…";
   try{
     const r=await Promise.race([scanAccount(a,rpc),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))]);
-    if(me===scanNo){render(r,"Live read from Starknet mainnet, just now.");try{history.replaceState(null,"","?a="+a);}catch(e){}}
+    if(me===scanNo){render(r,"Live read from Starknet mainnet, just now.");offer(r);try{history.replaceState(null,"","?a="+a);}catch(e){}}
   }catch(e){
     if(me!==scanNo)return;
-    if(snap) render(snap,"No Starknet node answered just now. Showing a stored read from block "+SNAP.block.toLocaleString("en-US")+", Nov 13, 2026.");
+    if(snap){render(snap,"No Starknet node answered just now. Showing a stored read from block "+SNAP.block.toLocaleString("en-US")+", Nov 13, 2026.");offer(snap);}
     else message("No Starknet node answered just now, so this address could not be scanned. Public nodes get busy; try again in a minute.");
   }finally{if(me===scanNo){$("go").disabled=false;$("go").textContent="Measure";}}
 }

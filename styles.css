@@ -226,3 +226,30 @@ footer p{margin:0}
   .words{grid-template-columns:repeat(2,minmax(0,1fr))}
   .send{grid-template-columns:1fr}
 }
+
+/* Upgrade offer: a small card after a scan of an account that can upgrade (#offer, app.js). */
+.offer{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:20;width:min(360px,calc(100vw - 40px));background:var(--panel-2);border:1px solid var(--rule);border-top:2px solid var(--coral);padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 48px rgba(0,0,0,.45);animation:offer-in .28s ease-out}
+.offer p{margin:0}
+.offer-k{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+.offer-t{font-family:var(--serif);font-size:21px;line-height:1.2;font-weight:600;padding-right:22px}
+.offer-t .nw{white-space:nowrap}
+.offer-d{font-size:14px;line-height:1.5;color:var(--ink-2)}
+.offer-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.offer .go{padding:10px 18px;font-size:14px}
+.offer .ghost{padding:9px 14px}
+.offer-x{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;background:none;color:var(--ink-2);font-size:22px;line-height:1}
+.offer-x:hover{color:var(--ink)}
+@keyframes offer-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#upgrade.flash{animation:flash 1.8s ease-out}
+@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--coral)}100%{box-shadow:0 0 0 2px transparent}}
+@media (prefers-reduced-motion:reduce){.offer,#upgrade.flash{animation:none}}
+@media (max-width:760px){
+  .offer{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));width:auto;padding:12px 14px 14px;gap:4px}
+  .offer-k{font-size:10px}
+  .offer-t{font-size:18px}
+  .offer-d{font-size:13px;line-height:1.45}
+  .offer-acts{margin-top:4px}
+  .offer .go{padding:8px 14px;font-size:13.5px}
+  .offer .ghost{padding:7px 12px;font-size:13.5px}
+  .offer-x{top:4px;right:4px}
+}

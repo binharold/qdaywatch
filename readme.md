@@ -32,6 +32,11 @@ address, same funds) to a hybrid account. From then on every transaction needs a
 Falcon-512 signature. The page can then sign STRK transfers with both keys, show that an
 ECDSA-only signature is refused, and reload an upgraded account from its words.
 
+When a visitor scans an account that can upgrade (`|exposed, upgradable⟩`), a small card appears
+in the corner offering the Sepolia rehearsal. "Try it on Sepolia" scrolls to the demo; "Not now",
+×, Escape or reaching the demo hides it for the rest of the visit. It does not appear for the sample
+shown on load, and nothing about it is stored.
+
 - Contracts: `HybridMigratableAccount` from
   [starknet-pq-account](https://github.com/0xjuno/starknet-pq-account) (release `testnet-v1`),
   with OpenZeppelin's SHAKE-256 Falcon-512 verifier from
