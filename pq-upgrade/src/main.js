@@ -59,8 +59,8 @@ function parseAddress(text) {
 }
 function chainName(id) {
   try {
-    if (BigInt(id) === BigInt(SEPOLIA)) return "Sepolia";
-    if (BigInt(id) === BigInt(MAINNET)) return "Starknet mainnet";
+    if (id === "SN_SEPOLIA" || BigInt(id) === BigInt(SEPOLIA)) return "Sepolia";
+    if (id === "SN_MAIN" || BigInt(id) === BigInt(MAINNET)) return "Starknet mainnet";
     return shortString.decodeShortString(num.toHex(id));
   } catch { return String(id); }
 }
@@ -91,8 +91,10 @@ function resetFrom(n) {
     S.words = null; S.keys = null; S.backedUp = false; S.quiz = [];
     $("pq-words").hidden = true; $("pq-words").textContent = ""; $("pq-words-acts").hidden = true;
     $("pq-quiz").hidden = true; $("pq-quiz").textContent = "";
+    $("pq-gen").textContent = "Create keys";
     window.removeEventListener("beforeunload", leaveGuard);
   }
+  if (n <= 5) { S.upgraded = false; $("pq-upgrade").textContent = "Upgrade to ECDSA + Falcon-512"; }
   $("pq-gen").disabled = true;
   $("pq-upgrade").disabled = true;
 }
@@ -106,7 +108,7 @@ async function connect() {
   $("pq-wallets").hidden = true;
   say("pq-s1-out", "");
   let wallets;
-  try { wallets = await discoverWallets(); } finally { done(); }
+  try { wallets = await discoverWallets(); } finally { done($("pq-ack").checked); }
   if (!wallets.length) {
     step(1, "error");
     say("pq-s1-out", "No Starknet wallet found in this browser. Install Ready (Argent X) or Braavos, create an account on Sepolia, then reload this page.", "bad");
@@ -130,24 +132,26 @@ async function connect() {
 async function useWallet(w) {
   const btn = $("pq-connect");
   const done = busy(btn, `Waiting for ${w.name}…`);
+  if (S.unwatch) { try { S.unwatch(); } catch {} S.unwatch = null; }
+  S.wallet = null;
+  S.address = null;
   resetFrom(2);
   say("pq-s1-out", `Approve the connection in ${w.name}.`);
   let r;
   try {
     r = await connectWallet(w);
   } catch (e) {
-    done(); step(1, "error");
+    done($("pq-ack").checked); step(1, "error");
     say("pq-s1-out", `${w.name} did not connect: ${brief(e)}`, "bad");
     return;
   }
-  done();
+  done($("pq-ack").checked);
   btn.textContent = "Reconnect";
   if (!r.onSepolia) {
     step(1, "error");
     say("pq-s1-out", `${w.name} is on ${chainName(r.chain)}. This demo runs on Sepolia only. Switch the wallet to Sepolia, then press Reconnect.`, "bad");
     return;
   }
-  if (S.unwatch) { try { S.unwatch(); } catch {} }
   S.wallet = w;
   S.address = num.toHex(r.address);
   S.unwatch = w.onChange(onWalletChange);
@@ -433,7 +437,7 @@ function transferCall() {
   return { to, amount, call: { contractAddress: STRK, entrypoint: "transfer", calldata: CallData.compile({ recipient: to, amount: cairo.uint256(amount) }) } };
 }
 async function tipFor(provider) {
-  try { return (await provider.getEstimateTip("latest", { maxBlocks: 5 })).recommendedTip; } catch { return 100000000n; }
+  try { return BigInt((await provider.getEstimateTip("latest", { maxBlocks: 5 })).recommendedTip); } catch { return 100000000n; }
 }
 const maxFee = (rb) => Object.values(rb).reduce((s, r) => s + BigInt(r.max_amount) * BigInt(r.max_price_per_unit), 0n);
 
@@ -465,6 +469,7 @@ async function send() {
     const rc = await receiptOf(provider, hash);
     if (rc.reverted) { say("pq-use-out", [`Included but reverted: ${brief(rc.reason)} `, txLink(hash)], "bad"); return; }
     say("pq-use-out", [`Accepted on Sepolia. The account validated an ECDSA signature and a Falcon-512 signature${rc.l2Gas ? `, using ${(Number(rc.l2Gas) / 1e6).toFixed(1)}M L2 gas` : ""}. `, txLink(hash)], "ok");
+    if (S.upgraded && S.address && BigInt(S.use.address) === BigInt(S.address)) step(6, "done");
     const nb = await strkBalance(provider, S.use.address).catch(() => null);
     if (nb != null) { const dd = $("pq-use-read").lastElementChild?.querySelector("dd"); if (dd) dd.textContent = strk(nb); }
   } catch (e) {
@@ -527,7 +532,7 @@ async function restore() {
   } catch (e) {
     say("pq-r-out", `Could not load the account: ${brief(e)}`, "bad");
   } finally {
-    done(true);
+    done($("pq-ack").checked);
   }
 }
 
@@ -540,7 +545,7 @@ export function init(action) {
     const ack = $("pq-ack");
     const sync = () => {
       $("pq-r-load").disabled = !ack.checked;
-      if (!S.wallet) $("pq-connect").disabled = !ack.checked;
+      $("pq-connect").disabled = !ack.checked;
     };
     ack.addEventListener("change", sync);
     $("pq-connect").addEventListener("click", () => { if (ack.checked) connect(); });

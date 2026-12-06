@@ -4,6 +4,7 @@ import { RpcProvider, num, transaction } from "starknet";
 import { RPCS, SEPOLIA } from "./config.js";
 
 let picked = null;
+const timeoutSignal = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
 /** Returns { provider, url } for a node that says it is Sepolia. Throws if none does. */
 export async function sepoliaProvider() {
@@ -12,7 +13,10 @@ export async function sepoliaProvider() {
   for (const url of RPCS) {
     try {
       const provider = new RpcProvider({ nodeUrl: url });
-      const chain = await provider.getChainId();
+      const chain = await Promise.race([
+        provider.getChainId(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000)),
+      ]);
       if (BigInt(chain) !== BigInt(SEPOLIA)) { last = new Error(`${url} is not a Sepolia node`); continue; }
       picked = { provider, url };
       return picked;
@@ -27,6 +31,7 @@ export async function rawRpc(url, method, params) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++rid, method, params }),
+    signal: timeoutSignal(8000),
   });
   if (!r.ok) throw new Error(`RPC HTTP ${r.status}`);
   const j = await r.json();
@@ -61,6 +66,7 @@ export async function simulateUnsigned(address, calls) {
     fee_data_availability_mode: "L1",
   };
   const [sim] = await rawRpc(url, "starknet_simulateTransactions", ["latest", [tx], ["SKIP_VALIDATE", "SKIP_FEE_CHARGE"]]);
+  if (!sim) throw new Error("Empty simulation response");
   const trace = sim.transaction_trace || {};
   const reason = trace.execute_invocation?.revert_reason;
   const l2Gas = sim.fee_estimation?.l2_gas_consumed ? BigInt(sim.fee_estimation.l2_gas_consumed) : null;

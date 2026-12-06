@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { ec, num } from "starknet";
 import { falcon512, hashToMessage, signHash, signatureFelts } from "../src/falcon.js";
 import { deriveKeys, newMnemonic, normalizeMnemonic } from "../src/keys.js";
-import { hybridSignature, migrationCalls, registrationHash, toWalletCalls } from "../src/kit.js";
-import { MIGRATABLE_CLASS, VERIFIER_CLASS } from "../src/config.js";
+import { hybridSignature, inspectAccount, migrationCalls, registrationHash, toWalletCalls } from "../src/kit.js";
+import { MAINNET, MIGRATABLE_CLASS, SEPOLIA, VERIFIER_CLASS } from "../src/config.js";
+import { connectWallet, stillSepolia } from "../src/wallets.js";
 
 const DEMO_WORDS = "clip west volume icon sibling act dirt easily magnet fuel rigid robust lunar pause deer crisp reunion slogan wrist choice wisdom scene blossom salt";
 const CHAIN_ECDSA = "0xc115d67954e8b77d77c86c069e3522752e6633a27ae957895dcf8db381d9a6";
@@ -15,6 +16,7 @@ const CHAIN_FALCON_LAST = "0xa3a8d65d111c64422a476719f8d";
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log("ok ", name); };
+const ta = async (name, fn) => { await fn(); n++; console.log("ok ", name); };
 
 const keys = deriveKeys(DEMO_WORDS);
 t("demo words give the on-chain ECDSA key", () => assert.equal(keys.ecdsaPublicKey, CHAIN_ECDSA));
@@ -84,6 +86,59 @@ t("wallet API call form uses hex strings", () => {
   const w = toWalletCalls(migrationCalls({ ...base, kind: "braavos" }, keys));
   assert.deepEqual(Object.keys(w[0]), ["contract_address", "entry_point", "calldata"]);
   assert.ok(w.every((c) => c.calldata.every((x) => /^0x[0-9a-f]+$/.test(x))));
+});
+
+await ta("connectWallet re-reads account address after switching from Mainnet to Sepolia", async () => {
+  let chain = MAINNET;
+  const wallet = {
+    prepare: async () => {},
+    request: async ({ type }) => {
+      if (type === "wallet_requestAccounts") return [chain === MAINNET ? "0x1111" : "0x2222"];
+      if (type === "wallet_requestChainId") return chain;
+      if (type === "wallet_switchStarknetChain") { chain = SEPOLIA; return true; }
+      throw new Error(`unexpected ${type}`);
+    },
+  };
+  const res = await connectWallet(wallet);
+  assert.equal(res.onSepolia, true);
+  assert.equal(res.address, "0x2222");
+});
+
+await ta("connectWallet and stillSepolia accept SN_SEPOLIA short-string chain ID", async () => {
+  const wallet = {
+    prepare: async () => {},
+    request: async ({ type }) => {
+      if (type === "wallet_requestAccounts") return ["0xabc"];
+      if (type === "wallet_requestChainId") return "SN_SEPOLIA";
+      throw new Error(`unexpected ${type}`);
+    },
+  };
+  const res = await connectWallet(wallet);
+  assert.equal(res.onSepolia, true);
+  assert.equal(await stillSepolia(wallet, "0x0abc"), true);
+});
+
+await ta("inspectAccount rejects truncated Braavos get_signers response", async () => {
+  const fakeProvider = {
+    getClassHashAt: async () => "0x999",
+    getClassByHash: async () => ({
+      sierra_program: ["0x1"],
+      abi: [
+        { type: "function", name: "get_signers", inputs: [] },
+        { type: "function", name: "get_multisig_threshold", inputs: [] },
+        { type: "function", name: "upgrade", inputs: [{ name: "upgrade_to" }] },
+      ],
+    }),
+    callContract: async ({ entrypoint }) => {
+      if (entrypoint === "get_version") return ["0x3030312e3030322e303030"];
+      if (entrypoint === "get_signers") return ["0x1", "0xdeadbeef"]; // truncated: missing secp256r1 & webauthn counts
+      if (entrypoint === "get_multisig_threshold") return ["0x0"];
+      return ["0x0"];
+    },
+  };
+  const info = await inspectAccount(fakeProvider, "0x123");
+  assert.equal(info.migratable, false);
+  assert.match(info.reason, /signer list/i);
 });
 
 console.log(`\n${n} checks passed`);

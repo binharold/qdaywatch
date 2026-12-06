@@ -76,19 +76,24 @@ function standardHandle(w) {
 }
 
 const sameFelt = (a, b) => { try { return BigInt(a) === BigInt(b); } catch { return false; } };
+const isSepolia = (id) => id === "SN_SEPOLIA" || sameFelt(id, SEPOLIA);
 
 /** Connects, then makes sure the wallet is on Sepolia (asks it to switch if not). */
 export async function connectWallet(handle) {
   await handle.prepare();
   const accounts = await handle.request({ type: "wallet_requestAccounts" });
-  const address = Array.isArray(accounts) ? accounts[0] : null;
+  let address = Array.isArray(accounts) ? accounts[0] : null;
   if (!address) throw new Error("The wallet did not share an account.");
   let chain = await handle.request({ type: "wallet_requestChainId" });
-  if (!sameFelt(chain, SEPOLIA)) {
+  if (!isSepolia(chain)) {
     try { await handle.request({ type: "wallet_switchStarknetChain", params: { chainId: SEPOLIA } }); } catch {}
     chain = await handle.request({ type: "wallet_requestChainId" });
+    if (isSepolia(chain)) {
+      const refreshed = await handle.request({ type: "wallet_requestAccounts" }).catch(() => null);
+      if (Array.isArray(refreshed) && refreshed[0]) address = refreshed[0];
+    }
   }
-  return { address, onSepolia: sameFelt(chain, SEPOLIA), chain };
+  return { address, onSepolia: isSepolia(chain), chain };
 }
 
 /**
@@ -98,7 +103,7 @@ export async function connectWallet(handle) {
  */
 export async function stillSepolia(handle, address) {
   const chain = await handle.request({ type: "wallet_requestChainId" });
-  if (!sameFelt(chain, SEPOLIA)) return false;
+  if (!isSepolia(chain)) return false;
   let accounts;
   try { accounts = await handle.request({ type: "wallet_requestAccounts", params: { silent_mode: true } }); } catch { return true; }
   if (!Array.isArray(accounts) || accounts.length === 0) return true;

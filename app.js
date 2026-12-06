@@ -15,20 +15,20 @@ function fmtUnits(lowHex,highHex){
 async function scanAccount(address,rpc){
   const out={address,deployed:true,isAccount:true,family:"Unknown account",scheme:"Could not determine",pq:false,upgradeable:false,legacy:false,keyOnChain:true,nonce:0,classHash:null,balances:[]};
   const call=async(to,fn,calldata)=>{try{return await rpc("starknet_call",[{contract_address:to,entry_point_selector:SEL[fn],calldata:calldata||[]},"latest"]);}catch(e){return null;}};
-  const bal=Promise.all(TOKENS.map(async([sym,t])=>{const r=await call(t,"balanceOf",[address]);return r?{sym,amount:fmtUnits(r[0],r[1]),zero:/^0x0*$/.test(r[0])&&/^0x0*$/.test(r[1]||"0x0")}:null;}));
+  const bal=Promise.all(TOKENS.map(async([sym,t])=>{const r=await call(t,"balanceOf",[address]);return r&&r.length?{sym,amount:fmtUnits(r[0],r[1]),zero:/^0x0*$/.test(r[0])&&/^0x0*$/.test(r[1]||"0x0")}:null;}));
   try{out.classHash=await rpc("starknet_getClassHashAt",["latest",address]);}
   catch(e){if(/not found/i.test(e.message)){out.deployed=false;out.isAccount=false;out.keyOnChain=false;out.family="Undeployed address";out.scheme="None";out.balances=(await bal).filter(Boolean);return out;}throw e;}
   const [cls,nonce,balances]=await Promise.all([rpc("starknet_getClass",["latest",out.classHash]),rpc("starknet_getNonce",["latest",address]),bal]);
-  out.nonce=parseInt(nonce,16);out.balances=balances.filter(Boolean);
+  out.nonce=parseInt(nonce,16)||0;out.balances=balances.filter(Boolean);
   let abi=(typeof cls.abi==="string"?cls.abi:JSON.stringify(cls.abi||[])).toLowerCase();
   if(!abi.includes("__validate__")&&abi.includes("get_implementation")){
     /* legacy Cairo 0 proxy: the account logic lives in the implementation class */
     const impl=await call(address,"get_implementation");
-    if(impl){try{const c2=await rpc("starknet_getClass",["latest",impl[0]]);abi=(typeof c2.abi==="string"?c2.abi:JSON.stringify(c2.abi||[])).toLowerCase();out.legacy=true;out.implHash=impl[0];}catch(e){}}
+    if(impl&&impl[0]&&!/^0x0*$/.test(impl[0])){try{const c2=await rpc("starknet_getClass",["latest",impl[0]]);abi=(typeof c2.abi==="string"?c2.abi:JSON.stringify(c2.abi||[])).toLowerCase();out.legacy=true;out.implHash=impl[0];}catch(e){}}
   }
   const has=k=>abi.includes(k);
   out.upgradeable=has('"upgrade"')||has("upgradeable")||has("upgradable");
-  if(!has("__validate__")&&!out.legacy){out.isAccount=false;out.keyOnChain=false;out.family="Contract, not an account";out.scheme="No signing key";return out;}
+  if(!has("__validate__")&&!(out.legacy&&(has("__execute__")||has("is_valid_signature")||has("isvalidsignature")))){out.isAccount=false;out.keyOnChain=false;out.family="Contract, not an account";out.scheme="No signing key";return out;}
   if(has("falcon")){out.family="Falcon account";out.scheme="Falcon-512 (lattice-based)";out.pq=true;return out;}
   if(out.legacy){
     if(has('"getsigner"')){out.family="Argent, legacy Cairo 0";if(await call(address,"getSigner"))out.scheme=STARK;}
@@ -66,7 +66,7 @@ async function rpc(method,params){
     const u=RPCS[(rpcAt+i)%RPCS.length];
     let j;
     try{
-      const r=await fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:++rid,method,params})});
+      const r=await fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:++rid,method,params}),signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(6000):undefined});
       if(!r.ok)throw new Error("http "+r.status);
       j=await r.json();
     }catch(e){last=e;continue;}           /* network or node failure: try the next node */
@@ -222,6 +222,7 @@ if($("offer")&&$("upgrade")){
 
 let scanNo=0;
 async function scan(raw){
+  hideOffer();
   const a=norm(raw);
   if(!/^0x[0-9a-f]{1,64}$/.test(a)){message("That doesn't look like a Starknet address. Enter a hex address that starts with 0x and has at most 64 digits.");return;}
   mark(a);
@@ -243,14 +244,14 @@ $("f").addEventListener("submit",e=>{e.preventDefault();scan($("addr").value);})
 const cv=$("field"),cx=cv.getContext("2d");
 let cols=0,rows=0,sp=0,heat=null;
 function layout(){
-  const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,2);
-  cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);
+  const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);
+  cv.width=Math.round(w*d);cv.height=Math.round(h*d);cx.setTransform(d,0,0,d,0,0);
   sp=Math.sqrt(w*h/6000);cols=Math.max(1,Math.floor(w/sp));rows=Math.max(1,Math.floor(h/sp));
   heat=new Float32Array(cols*rows);
   if(still)for(let i=0;i<cols*rows;i+=37)heat[i]=.9;
 }
 function drawField(){
-  const w=cv.clientWidth,h=cv.clientHeight,n=cols*rows,r=sp>8?1.2:.9;
+  if(!heat)return;const w=cv.clientWidth,h=cv.clientHeight,n=cols*rows,r=sp>8?1.2:.9;
   cx.clearRect(0,0,w,h);
   if(!still)for(let k=0;k<n/350;k++)heat[(Math.random()*n)|0]=1;
   const ox=(w-(cols-1)*sp)/2,oy=(h-(rows-1)*sp)/2;

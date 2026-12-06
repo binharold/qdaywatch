@@ -24,7 +24,7 @@ if (ack && go && load) {
       load.removeEventListener("click", onLoad);
       btn.textContent = label;
       btn.classList.remove("busy");
-      m.init(action);
+      m.init(ack.checked ? action : null);
     } catch (e) {
       pending = null;
       btn.textContent = label;

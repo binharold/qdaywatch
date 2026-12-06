@@ -159,7 +159,8 @@ export async function inspectAccount(provider, address) {
       const s = await view(provider, address, "get_signers"); // [n, stark..., m, secp256r1..., k, webauthn...]
       const nStark = Number(s[0]), nSecp = Number(s[1 + nStark]), nWebauthn = Number(s[2 + nStark + nSecp]);
       const threshold = (await view(provider, address, "get_multisig_threshold"))[0];
-      if (nStark !== 1) info.reason = `it has ${nStark} Stark-curve signers`;
+      if (!Number.isInteger(nStark) || !Number.isInteger(nSecp) || !Number.isInteger(nWebauthn) || nStark < 0 || nSecp < 0 || nWebauthn < 0) info.reason = "could not read its signer list";
+      else if (nStark !== 1) info.reason = `it has ${nStark} Stark-curve signers`;
       else if (nSecp + nWebauthn > 0) info.reason = "it has a hardware or passkey signer, which would be dropped";
       else if (threshold !== 0n) info.reason = "it is a multisig";
       else {
