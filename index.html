@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quantum Risk Scanner for Starknet</title>
+<meta name="description" content="Check any Starknet account against Shor's algorithm. Reads the signature scheme straight from the chain and shows whether the wallet is quantum-safe, upgradable, or locked.">
+<meta name="theme-color" content="#0a0b24">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Is your Starknet wallet quantum-safe?">
+<meta property="og:description" content="Check any Starknet account against Shor's algorithm. Reads the signature scheme straight from the chain and shows whether the wallet is quantum-safe, upgradable, or locked.">
+<meta property="og:image" content="/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<noscript><p style="padding:24px;font-family:sans-serif">This scanner reads the chain with JavaScript. Enable it to measure an address.</p></noscript>
+<div class="stack">
+<div class="inner"><div class="hero">
+  <header class="front">
+    <p class="meta"><span>Independent working note</span><span>Starknet mainnet</span><span>Nov 13, 2026</span></p>
+    <h1>Is your Starknet wallet <em>quantum-safe?</em></h1>
+    <p class="lede">Most Starknet accounts sign with the Stark curve, and a deployed account keeps its public key on-chain. Shor's algorithm turns that public key back into the private one. This scanner reads any account from the chain and tells you where it stands.</p>
+    <div class="tool" id="scan">
+      <form id="f">
+        <input type="text" id="addr" placeholder="0x…" autocomplete="off" spellcheck="false" aria-label="Starknet address">
+        <button class="go" id="go" type="submit">Measure</button>
+      </form>
+      <div class="samples" id="samples"><span>Try a sample:</span></div>
+      <p class="privacy">No wallet connection and no signature request. The address is sent only to Starknet RPC nodes to read public data. Nothing is stored.</p>
+    </div>
+  </header>
+  <figure class="curvefig">
+    <canvas id="curve" role="img" aria-label="The Stark curve with multiples of a base point G hopping along it"></canvas>
+    <p class="params"><b>y<sup>2</sup> = x<sup>3</sup> + x + β</b> &nbsp;over&nbsp; <b>p = 2<sup>251</sup> + 17·2<sup>192</sup> + 1</b></p>
+    <p class="cap"><b>Figure 1.</b> The Stark curve, drawn over the real numbers. A private key is a number <span class="math">k</span>. The public key is the point <span class="math">k·G</span>, reached by hopping along the curve. Going forward is easy. Shor's algorithm goes backward.</p>
+  </figure>
+</div></div>
+
+<div class="inner"><figure>
+  <div class="plate" id="out" aria-live="polite"></div>
+  <p class="cap"><b>Figure 2.</b> <span id="srcline">Readout.</span> On the sphere, north is <span class="ket">|safe⟩</span> and south is <span class="ket">|exposed⟩</span>. Upgradable accounts precess below the equator.</p>
+</figure></div>
+
+<div class="inner"><section id="why" class="col">
+  <h2 class="sec"><span class="num">§ 1</span>Why now</h2>
+  <p>Starknet's post put the threat in two numbers. The qubits needed to break a wallet key have dropped about 26 times in four years, and the largest array built so far has about 6,000.<span class="ref">1</span><span class="side"><b>1</b>Starknet, <a href="https://x.com/Starknet/status/2121208480321438056">post on X</a>, Nov 13, 2026.</span></p>
+  <p>Figure 3 puts published estimates on one scale. Going from 13 million to under 500,000 is a factor of about 26, consistent with the drop Starknet cites.<span class="ref">2</span><span class="side"><b>2</b>Webber et al., <a href="https://doi.org/10.1116/5.0073075">AVS Quantum Science 4</a>, 2022. Google Quantum AI, <a href="https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/">research blog</a>, 2026. Cain, Preskill et al. as reported by <a href="https://postquantum.com/quantum-threat-crypto/resource-estimates-blockchain-cryptography/">PostQuantum</a>.</span></p>
+  <figure>
+    <div class="chart" role="img" aria-label="Physical qubits needed to break a 256-bit elliptic-curve key versus qubits built, log scale">
+      <div class="crow axis"><div class="lbl"></div><div class="track"><div class="plot">
+        <span class="tick" style="left:0%">1k</span><span class="tick" style="left:20%">10k</span><span class="tick" style="left:40%">100k</span><span class="tick" style="left:60%">1M</span><span class="tick" style="left:80%">10M</span><span class="tick" style="left:100%">100M</span>
+      </div></div></div>
+      <div class="crow"><div class="lbl">Webber et al., 2022<small>break in one day</small></div><div class="track"><div class="plot"><div class="bar hot" style="width:82.3%"></div><span class="val" style="left:82.3%">13M</span></div></div></div>
+      <div class="crow"><div class="lbl">Google Quantum AI, 2026<small>break in minutes</small></div><div class="track"><div class="plot"><div class="bar hot" style="width:54%"></div><span class="val" style="left:54%">&lt;500k</span></div></div></div>
+      <div class="crow"><div class="lbl">Cain, Preskill et al., 2026<small>break in 10 to 264 days</small></div><div class="track"><div class="plot"><div class="bar hot" style="left:20%;width:8.3%"></div><span class="val" style="left:28.3%">10k–26k</span></div></div></div>
+      <div class="crow"><div class="lbl"><b>Largest array built</b><small>November 2026</small></div><div class="track"><div class="plot"><div class="bar now" style="width:15.6%"></div><span class="val" style="left:15.6%">~6,000</span></div></div></div>
+    </div>
+    <p class="cap"><b>Figure 3.</b> Physical qubits needed to break a 256-bit elliptic-curve key, log scale. The estimates assume different hardware and error correction, so they are not strictly comparable. The third row is a range.</p>
+  </figure>
+</section></div>
+
+<div class="band" aria-label="Figure 4">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="inner">
+    <p class="big">6,000</p>
+    <p class="what">qubits in the largest array ever built. One dot each.</p>
+    <p class="more">Breaking a wallet key takes <b>2 to 2,000 times</b> more, depending on whose estimate you trust.</p>
+    <p class="cap"><b>Figure 4.</b> Dots flip to coral and fade at random. A picture of scale, not a simulation.</p>
+  </div>
+</div>
+
+<div class="inner"><section id="breaks" class="col">
+  <h2 class="sec"><span class="num">§ 2</span>What breaks on Starknet, and what holds</h2>
+  <p>Shor's algorithm solves the discrete-log problem on any elliptic curve. That covers every signature a Starknet account uses today, and the Pedersen hash, which is built on the same curve. Hash-based and lattice-based tools have no known quantum shortcut. STARK proofs, the core of Starknet, are hash-based.<span class="ref">3</span><span class="side"><b>3</b>StarkWare, <a href="https://starkware.co/blog/starknets-quantum-edge-starks-and-native-account-abstraction/">Starknet's Quantum Edge</a>.</span></p>
+  <figure>
+    <table>
+      <thead><tr><th>Primitive</th><th>Where Starknet uses it</th><th>Rests on</th><th>Against Shor</th></tr></thead>
+      <tbody>
+        <tr><td>Stark curve ECDSA</td><td data-l="Where">Default account signatures</td><td data-l="Rests on">Elliptic-curve discrete log</td><td data-l="Against Shor"><span class="mark bad"></span>Breaks</td></tr>
+        <tr><td>secp256r1 (P-256)</td><td data-l="Where">Passkeys, hardware signers</td><td data-l="Rests on">Elliptic-curve discrete log</td><td data-l="Against Shor"><span class="mark bad"></span>Breaks</td></tr>
+        <tr><td>secp256k1</td><td data-l="Where">Ethereum-key signers</td><td data-l="Rests on">Elliptic-curve discrete log</td><td data-l="Against Shor"><span class="mark bad"></span>Breaks</td></tr>
+        <tr><td>Pedersen hash</td><td data-l="Where">State commitments, addresses</td><td data-l="Rests on">Elliptic-curve discrete log</td><td data-l="Against Shor"><span class="mark bad"></span>Breaks</td></tr>
+        <tr><td>Poseidon, BLAKE2</td><td data-l="Where">Newer hashing, roadmap target</td><td data-l="Rests on">Hash functions</td><td data-l="Against Shor"><span class="mark good"></span>Holds</td></tr>
+        <tr><td>STARK proofs</td><td data-l="Where">Validity proofs</td><td data-l="Rests on">Hash functions</td><td data-l="Against Shor"><span class="mark good"></span>Holds</td></tr>
+        <tr><td>Falcon-512</td><td data-l="Where">Post-quantum accounts</td><td data-l="Rests on">NTRU lattices</td><td data-l="Against Shor"><span class="mark good"></span>Holds</td></tr>
+      </tbody>
+    </table>
+    <p class="cap"><b>Table 1.</b> Starknet's cryptography against Shor's algorithm.</p>
+  </figure>
+  <figure>
+    <div class="duo">
+      <div><canvas id="figCurve" aria-hidden="true"></canvas><span class="t f">curve · falls</span><p class="cap">The secret is how many hops separate <span class="math">G</span> from <span class="math">Q</span>. Shor finds the hop count.</p></div>
+      <div><canvas id="figLattice" aria-hidden="true"></canvas><span class="t h">lattice · holds</span><p class="cap">The secret is a short basis of the grid. Given only the long, skewed one, no known quantum algorithm recovers it.</p></div>
+    </div>
+    <p class="cap"><b>Figure 5.</b> Two hiding places for a private key. Both drawings are two-dimensional cartoons; Falcon-512 works in 1,024 dimensions.</p>
+  </figure>
+  <h3 class="sub">Safety costs gas</h3>
+  <p>A lattice signature is far heavier to check than a curve signature. OpenZeppelin measured both inside an account's <span class="ket">__validate__</span> call.<span class="ref">4</span><span class="side"><b>4</b>OpenZeppelin, <a href="https://github.com/OpenZeppelin/cairo-pq-verifiers">cairo-pq-verifiers</a>. Marked experimental and unaudited.</span></p>
+  <figure>
+    <div class="chart" style="--step:33.333%" role="img" aria-label="L2 gas to verify one signature inside validate, log scale">
+      <div class="crow axis"><div class="lbl"></div><div class="track"><div class="plot">
+        <span class="tick" style="left:0%">100k</span><span class="tick" style="left:33.3%">1M</span><span class="tick" style="left:66.7%">10M</span><span class="tick" style="left:100%">100M</span>
+      </div></div></div>
+      <div class="crow"><div class="lbl">Stark curve ECDSA<small>today's default</small></div><div class="track"><div class="plot"><div class="bar hot" style="width:6.9%"></div><span class="val" style="left:6.9%">160,795</span></div></div></div>
+      <div class="crow"><div class="lbl">Falcon-512, Poseidon<small>cheapest measured variant</small></div><div class="track"><div class="plot"><div class="bar pq" style="width:71.1%"></div><span class="val" style="left:71.1%">13.6M</span></div></div></div>
+      <div class="crow"><div class="lbl">Falcon-512, SHAKE-256<small>the FIPS 206 draft hashing</small></div><div class="track"><div class="plot"><div class="bar pq" style="width:90.5%"></div><span class="val" style="left:90.5%">51.7M</span></div></div></div>
+    </div>
+    <p class="cap"><b>Figure 6.</b> L2 gas to verify one signature, log scale. The axis ends at 100M, the validation cap. The cheapest Falcon variant costs about 85 times the gas of ECDSA.</p>
+  </figure>
+  <p>In money terms it is already small. A Falcon-512 transfer on mainnet reportedly cost about $0.06 in July 2026, and a later optimisation contest brought verification to about $0.023.<span class="ref">5</span><span class="side"><b>5</b><a href="https://www.kucoin.com/news/flash/starknet-completes-quantum-resistant-transaction-on-mainnet-at-0-06-cost">KuCoin News</a>; <a href="https://cryptobriefing.com/starknet-falcon-512-quantum-safe-cost/">Crypto Briefing</a>.</span></p>
+</section></div>
+
+<div class="inner"><section id="states" class="col">
+  <h2 class="sec"><span class="num">§ 3</span>Four states</h2>
+  <p>Every address collapses to exactly one of these.</p>
+  <figure>
+    <table>
+      <thead><tr><th>State</th><th>Meaning</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ket" style="color:var(--mint)">|quantum-safe⟩</span></td><td data-l="Meaning">Validates with a post-quantum signature such as Falcon-512.</td><td data-l="What to do">Nothing beyond normal key care.</td></tr>
+        <tr><td><span class="ket" style="color:var(--amber)">|exposed, upgradable⟩</span></td><td data-l="Meaning">Elliptic-curve signature, key on-chain, contract can upgrade.</td><td data-l="What to do">Switch to a post-quantum account class when your wallet ships one. Assets stay put.</td></tr>
+        <tr><td><span class="ket" style="color:var(--coral)">|exposed, locked⟩</span></td><td data-l="Meaning">Elliptic-curve signature, key on-chain, no upgrade function.</td><td data-l="What to do">Plan to move assets to a new account.</td></tr>
+        <tr><td><span class="ket" style="color:var(--ink-2)">|no key⟩</span></td><td data-l="Meaning">Nothing deployed, or a contract that does not sign.</td><td data-l="What to do">Check the accounts that control it.</td></tr>
+      </tbody>
+    </table>
+    <p class="cap"><b>Table 2.</b> The scanner's output states.</p>
+  </figure>
+</section></div>
+
+<div class="inner"><section id="method" class="col">
+  <h2 class="sec"><span class="num">§ 4</span>Method</h2>
+  <p>A handful of public read calls to a mainnet node, then a decision. The code runs in your browser. Nothing is signed. The wallet family is read from names in the class ABI, and legacy proxy accounts are followed to their implementation class.</p>
+  <figure>
+    <div class="algo">
+      <div class="head"><b>Algorithm 1</b>&nbsp; Measure(<i>address</i>)</div>
+<pre><span class="ln">1</span><span class="k">h</span> ← getClassHashAt(address)        <span class="cm">▷ not found → |no key⟩</span>
+<span class="ln">2</span><span class="k">abi</span> ← getClass(h)
+<span class="ln">3</span><span class="k">if</span> abi is a Cairo 0 proxy  abi ← getClass(get_implementation())
+<span class="ln">4</span><span class="k">if</span> abi lacks __validate__  <span class="k">return</span> |no key⟩
+<span class="ln">5</span><span class="k">if</span> abi uses Falcon         <span class="k">return</span> |quantum-safe⟩
+<span class="ln">6</span><span class="k">signer</span> ← call(get_owner_type | get_signers | get_public_key)
+<span class="ln">7</span><span class="k">held</span> ← balanceOf(address) on STRK, ETH
+<span class="ln">8</span><span class="k">if</span> abi has upgrade         <span class="k">return</span> |exposed, upgradable⟩
+<span class="ln">9</span><span class="k">return</span> |exposed, locked⟩</pre>
+    </div>
+    <p class="cap"><b>Algorithm 1.</b> Recognised families: Argent (Ready), Braavos, OpenZeppelin, Cartridge Controller, and their legacy Cairo 0 versions.</p>
+  </figure>
+</section></div>
+
+<div class="inner"><section id="roadmap" class="col">
+  <h2 class="sec"><span class="num">§ 5</span>Where Starknet is headed</h2>
+  <p>StarkWare published a three-phase post-quantum plan in June 2026.<span class="ref">6</span><span class="side"><b>6</b>The Block, <a href="https://theblock.co/post/406677/starkware-unveils-starknet-post-quantum-roadmap-calling-it-cryptos-strongest-to-date">StarkWare unveils Starknet post-quantum roadmap</a>, 2026.</span></p>
+  <ol class="rows">
+    <li><span class="ph">Phase 1</span><div><b>New activity.</b><p>BLAKE2 replaces Pedersen hashing in state and consensus, with post-quantum consensus signatures.</p></div></li>
+    <li><span class="ph">Phase 2</span><div><b>Existing contracts.</b><p>A migration toolkit moves contract storage over without manual data migration or broken interfaces.</p></div></li>
+    <li><span class="ph">Phase 3</span><div><b>Ethereum-dependent parts.</b><p>Bridge messaging and blob data availability follow Ethereum's own migration.</p></div></li>
+  </ol>
+  <p class="pull">Wallet accounts are a separate track. Because signature logic lives in each account contract, a wallet can change scheme without a hard fork. Those accounts are what this scanner sorts.</p>
+  <h3 class="sub">Since then</h3>
+  <ol class="rows">
+    <li><span class="ph">Jul 2026</span><div><b>First Falcon transfer on mainnet.</b><p>Reported cost about $0.06, using an account built with OpenZeppelin.</p></div></li>
+    <li><span class="ph">Oct 2026</span><div><b>Verification cost roughly halved.</b><p>A challenge backed by StarkWare and the Starknet Foundation brought it to about $0.023.</p></div></li>
+    <li><span class="ph">Oct 22, 2026</span><div><b>Holders back post-quantum Layer 1 research.</b><p>Over 93.5% of voting power, from more than 2,800 wallets, supported researching a move to an independent post-quantum Layer 1. Any actual move needs another vote.<span class="ref">7</span><span class="side"><b>7</b>The Block, <a href="https://theblock.co/news/ecosystems/2026-10-22-starknet-community-backs-independent-post-quantum-layer-1-421885">Starknet community backs research</a>, Oct 22, 2026.</span></p></div></li>
+    <li class="next"><span class="ph">Target 2027</span><div><b>Quantum-safe Starknet.</b><p>The goal StarkWare's CEO has stated. A draft whitepaper was expected in November 2026.</p></div></li>
+  </ol>
+</section></div>
+
+<div class="inner"><section id="limits" class="col">
+  <h2 class="sec"><span class="num">§ 6</span>Limitations</h2>
+  <ul class="lim">
+    <li>Wallet families are recognised from ABI names. An unfamiliar account class shows as unknown.</li>
+    <li>Only STRK and ETH balances are read. Other tokens, staked positions and token approvals are not counted.</li>
+    <li>Upgradable means the contract has an upgrade entrypoint. Whether your wallet offers a post-quantum class yet is up to the wallet.</li>
+    <li>Falcon detection has not been tested against a live account, because no public mainnet Falcon account address was found. Published Falcon account code is still marked experimental and unaudited.</li>
+    <li>No one knows when a machine able to break these keys will exist. This shows exposure, not a date.</li>
+  </ul>
+</section></div>
+
+<div class="inner"><footer class="col"><p>Independent demo. Not affiliated with Starknet, StarkWare, the Starknet Foundation, or any wallet named here. Not a security audit or financial advice.</p></footer></div>
+</div>
+<script src="/app.js" defer></script>
+</body>
+</html>
