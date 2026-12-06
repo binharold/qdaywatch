@@ -1,0 +1,23 @@
+{
+  "name": "qdaywatch-pq-upgrade",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sepolia demo: move a Starknet account to hybrid ECDSA + Falcon-512 signatures in place. Builds /pq/*.js for the static site.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/offline.mjs",
+    "test:chain": "node test/chain.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.6.1",
+    "@noble/post-quantum": "0.6.1",
+    "@scure/bip32": "1.7.0",
+    "@scure/bip39": "1.6.0",
+    "@scure/starknet": "1.1.0",
+    "starknet": "10.8.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
