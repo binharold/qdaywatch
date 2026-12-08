@@ -162,14 +162,35 @@ function drawBloch(t){
   g.fillStyle=T.ink;g.beginPath();g.arc(cx,cy,2.5,0,7);g.fill();
 }
 
+function jumpToUpgrade(){
+  closeOffer();
+  const s=$("upgrade");
+  if(!s)return;
+  s.scrollIntoView({behavior:still?"auto":"smooth",block:"start"});
+  s.classList.remove("flash");void s.offsetWidth;s.classList.add("flash");
+  setTimeout(()=>s.classList.remove("flash"),1900);
+  const h=$("upgrade-h");if(h){h.tabIndex=-1;h.focus({preventScroll:true});}
+}
 function reading(wrap,k,v,mark){const d=el("div"),dd=el("dd");if(mark)dd.appendChild(el("span","mark "+mark));dd.appendChild(document.createTextNode(v));d.append(el("dt",null,k),dd);wrap.appendChild(d);}
 function render(r,source){
   const v=verdict(r),out=$("out");out.textContent="";
   const vd=el("div","verdict");vd.dataset.level=v.level;
   blochCv=el("canvas");blochCv.id="bloch";blochCv.setAttribute("role","img");blochCv.setAttribute("aria-label","Bloch sphere showing state "+v.ket);
   const vt=el("div","vtext");vt.append(el("div","state",v.ket),el("h2",null,v.title),el("p",null,v.text));
+  const vacts=el("div","vacts");
+  if(v.level==="warn"&&$("upgrade")){
+    const up=el("a","go sm","Rehearse upgrade on Sepolia →");up.href="#upgrade";
+    up.addEventListener("click",e=>{e.preventDefault();jumpToUpgrade();});
+    vacts.appendChild(up);
+  }
+  const share=el("button","ghost sm","Copy result link");share.type="button";
+  share.addEventListener("click",()=>{const u=location.origin+location.pathname+"?a="+r.address;const done=m=>{share.textContent=m;setTimeout(()=>{share.textContent="Copy result link";},2200);};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>done("Link copied"),()=>done("Copy failed"));else done("Copy failed");});
+  const voy=el("a","ghost sm","Voyager ↗");voy.href="https://voyager.online/contract/"+r.address;voy.target="_blank";voy.rel="noopener";
+  vacts.append(share,voy);
+  vt.appendChild(vacts);
   vd.append(blochCv,vt);out.appendChild(vd);
-  blochLevel=v.level;theta=Math.PI/2;
+  blochLevel=v.level;
   const rd=el("dl","readings");
   reading(rd,"Account",r.family);
   if(r.isAccount){
@@ -188,11 +209,6 @@ function render(r,source){
   if(r.isAccount)add("Transactions sent",r.nonce.toLocaleString("en-US"));
   det.appendChild(d2);
   const foot=el("div","platefoot");foot.appendChild(det);
-  const share=el("button","linkbtn","Copy link to this result");share.type="button";
-  share.addEventListener("click",()=>{const u=location.origin+location.pathname+"?a="+r.address;const done=m=>{share.textContent=m;setTimeout(()=>{share.textContent="Copy link to this result";},2200);};
-    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>done("Link copied"),()=>done("Copy failed. Use the address bar."));else done("Copy failed. Use the address bar.");});
-  foot.appendChild(share);
-  if(v.level==="warn"&&$("upgrade")){const up=el("a","linkbtn","Rehearse the upgrade on Sepolia");up.href="#upgrade";foot.appendChild(up);}
   out.appendChild(foot);
   $("srcline").textContent=source;
   if(still)drawBloch(0);
@@ -212,14 +228,13 @@ function offer(r){
     $("offer").hidden=false;$("offer-t").append("Make this account ",el("span","nw","quantum-safe?"));},700);
 }
 if($("offer")&&$("upgrade")){
-  $("offer-go").addEventListener("click",()=>{closeOffer();const s=$("upgrade");s.scrollIntoView({behavior:still?"auto":"smooth",block:"start"});
-    s.classList.remove("flash");void s.offsetWidth;s.classList.add("flash");setTimeout(()=>s.classList.remove("flash"),1900);
-    const h=$("upgrade-h");h.tabIndex=-1;h.focus({preventScroll:true});});
+  $("offer-go").addEventListener("click",jumpToUpgrade);
   $("offer-no").addEventListener("click",closeOffer);$("offer-x").addEventListener("click",closeOffer);
   addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("offer").hidden)closeOffer();});
   if("IntersectionObserver" in window)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!$("offer").hidden)closeOffer();},{threshold:.15}).observe($("upgrade"));
 }
 
+const syncClear=()=>{if($("clear"))$("clear").hidden=!$("addr").value.trim();};
 let scanNo=0;
 async function scan(raw){
   hideOffer();
@@ -227,7 +242,7 @@ async function scan(raw){
   if(!/^0x[0-9a-f]{1,64}$/.test(a)){message("That doesn't look like a Starknet address. Enter a hex address that starts with 0x and has at most 64 digits.");return;}
   mark(a);
   const me=++scanNo,snap=SNAP.items.find(i=>i.address===a);
-  $("go").disabled=true;$("go").textContent="Measuring…";
+  $("go").disabled=true;$("go").textContent="Scanning…";$("out").classList.add("scanning");
   try{
     const r=await Promise.race([scanAccount(a,rpc),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))]);
     if(me===scanNo){render(r,"Live read from Starknet mainnet, just now.");offer(r);try{history.replaceState(null,"","?a="+a);}catch(e){}}
@@ -235,10 +250,29 @@ async function scan(raw){
     if(me!==scanNo)return;
     if(snap){render(snap,"No Starknet node answered just now. Showing a stored read from block "+SNAP.block.toLocaleString("en-US")+", Nov 13, 2026.");offer(snap);}
     else message("No Starknet node answered just now, so this address could not be scanned. Public nodes get busy; try again in a minute.");
-  }finally{if(me===scanNo){$("go").disabled=false;$("go").textContent="Measure";}}
+  }finally{if(me===scanNo){$("go").disabled=false;$("go").textContent="Scan wallet";$("out").classList.remove("scanning");}}
 }
-SNAP.items.forEach(i=>{const b=el("button","chip",i.label);b.type="button";b.dataset.a=i.address;b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>{$("addr").value=i.address;scan(i.address);});$("samples").appendChild(b);});
+SNAP.items.forEach(i=>{
+  const b=el("button","chip");b.type="button";b.dataset.a=i.address;b.setAttribute("aria-pressed","false");
+  const lv=verdict(i).level;
+  b.append(el("span","dot "+(lv==="good"?"good":lv==="warn"?"warn":lv==="bad"?"bad":"")),document.createTextNode(i.label));
+  b.addEventListener("click",()=>{$("addr").value=i.address;syncClear();scan(i.address);});
+  $("samples").appendChild(b);
+});
 $("f").addEventListener("submit",e=>{e.preventDefault();scan($("addr").value);});
+$("addr").addEventListener("input",syncClear);
+$("addr").addEventListener("focus",()=>{const cur=norm($("addr").value);if(SNAP.items.some(i=>i.address===cur))$("addr").select();});
+$("addr").addEventListener("paste",e=>{const t=e.clipboardData?.getData("text")?.trim();if(t&&/^0x[0-9a-fA-F]{1,64}$/.test(t))setTimeout(()=>{syncClear();scan($("addr").value);},0);});
+if($("clear"))$("clear").addEventListener("click",()=>{$("addr").value="";syncClear();$("addr").focus();});
+if($("paste"))$("paste").addEventListener("click",async()=>{
+  const btn=$("paste");
+  try{
+    const txt=(await navigator.clipboard.readText()).trim();
+    if(txt){$("addr").value=txt;syncClear();scan(txt);return;}
+  }catch{}
+  $("addr").focus();$("addr").select();
+  btn.textContent="Press Ctrl+V";setTimeout(()=>{btn.textContent="Paste";},2000);
+});
 
 /* ---- 6,000-qubit field ---- */
 const cv=$("field"),cx=cv.getContext("2d");
@@ -269,6 +303,6 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{statics()
 
 /* Open on ?a=0x… when present; otherwise show the first sample at once and refresh it live. */
 const asked=new URLSearchParams(location.search).get("a");
-if(asked&&/^0x[0-9a-fA-F]{1,64}$/.test(asked.trim())){$("addr").value=norm(asked);message("Reading the chain…");scan(asked);}
-else{$("addr").value=SNAP.items[0].address;mark(SNAP.items[0].address);render(SNAP.items[0],SNAP_SRC);
+if(asked&&/^0x[0-9a-fA-F]{1,64}$/.test(asked.trim())){$("addr").value=norm(asked);syncClear();message("Reading the chain…");scan(asked);}
+else{$("addr").value=SNAP.items[0].address;syncClear();mark(SNAP.items[0].address);render(SNAP.items[0],SNAP_SRC);
   scanAccount(SNAP.items[0].address,rpc).then(r=>{if(scanNo===0)render(r,"Live read from Starknet mainnet, just now.");}).catch(()=>{});}
