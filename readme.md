@@ -18,6 +18,7 @@
 
 <p>
   <a href="https://binharold.github.io/qdaywatch/">Live Site</a> ·
+  <a href="#live-sepolia-demo-video">Demo Video</a> ·
   <a href="#mainnet-scanner">Mainnet Scanner</a> ·
   <a href="#cryptography--verification-cost">Cryptography &amp; Gas</a> ·
   <a href="#sepolia-upgrade-demo">Sepolia Upgrade Demo</a> ·
@@ -33,6 +34,33 @@
 </p>
 
 </div>
+
+---
+
+## Live Sepolia Demo Video
+
+Recorded end-to-end on Starknet Sepolia in a 50-second walkthrough: scanning a mainnet account, generating 24 post-quantum backup words, upgrading an account in place to `HybridMigratableAccount`, rejecting an ECDSA-only signature in `__validate__`, and sending a live `1 STRK` transfer co-signed with Falcon-512.
+
+<div align="center">
+  <a href="https://binharold.github.io/qdaywatch/docs/qdaywatch_promo.mp4">
+    <img src="./docs/promo-preview.png" alt="Watch the 50-second live Sepolia ECDSA + Falcon-512 upgrade promo video" width="820">
+  </a>
+  <br>
+  <sub>
+    <strong>50s live Sepolia recording</strong> ·
+    <a href="https://binharold.github.io/qdaywatch/docs/qdaywatch_promo.mp4">Watch in browser (MP4, 3.6 MB)</a> ·
+    <a href="./docs/qdaywatch_promo.mp4">Source file in repo</a>
+  </sub>
+</div>
+
+Verified Sepolia activity recorded for demo account [`0x1f1645e2…df55abfa`](https://sepolia.voyager.online/contract/0x1f1645e20e3e51d5ca0486524522fc20042b822e72fb5293d6d6817df55abfa):
+
+| Step | On-chain / Validation Reference | Outcome |
+|---|---|---|
+| **Deploy account** | [`0x33e81cf7…cf64432e`](https://sepolia.voyager.online/tx/0x33e81cf768ac5ced6ad6fdd351506bc0ae6e998cd575cc7408353cacf64432e) | OpenZeppelin account deployed with ECDSA signer |
+| **In-place upgrade** | [`0x3a0d8d64…2296a88c`](https://sepolia.voyager.online/tx/0x3a0d8d64a062533ac9aeb64641e7460d1cec98718794a1f70190f652296a88c) | Upgraded in place to `HybridMigratableAccount` (ECDSA + Falcon-512) |
+| **ECDSA-only attack test** | Pre-flight `__validate__` check | Refused — 2-felt ECDSA-only signature rejected |
+| **Dual-signed transfer** | [`0x269d9304…f4683c4a`](https://sepolia.voyager.online/tx/0x269d93044f21d2a5a583dd3de6b6dce66e2eda35b93bb0a6222a6c1f4683c4a) | Sent `1 STRK` with 62-felt ECDSA + Falcon-512 signature (`49.6M` L2 gas) |
 
 ---
 
@@ -180,7 +208,7 @@ flowchart LR
 | [`netlify.toml`](./netlify.toml) | Static publish settings, function directory, CSP and security headers, and `/og.png` cache rules. |
 | [`pq/`](./pq) | Pre-built ES modules (`boot.js`, `main.js`) and license notices (`NOTICE.txt`, `main.js.LEGAL.txt`) committed so Netlify needs no build step. |
 | [`pq-upgrade/`](./pq-upgrade) | Source, `esbuild` bundler, offline unit checks, and read-only Sepolia integration tests for the upgrade demo. |
-| [`docs/`](./docs) | README screenshots captured from the local site. |
+| [`docs/`](./docs) | README screenshots, live Sepolia promo video (`qdaywatch_promo.mp4`), and video preview thumbnail. |
 | [`og.png`](./og.png), [`favicon.svg`](./favicon.svg), [`404.html`](./404.html), [`robots.txt`](./robots.txt) | Social preview card, site icon, 404 page, and crawler directives. |
 
 <details>
