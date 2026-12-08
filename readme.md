@@ -9,6 +9,7 @@
 </p>
 
 <p>
+  <a href="https://binharold.github.io/qdaywatch/"><img src="https://img.shields.io/badge/Live%20Site-binharold.github.io%2Fqdaywatch-7fe0b0?style=flat-square&labelColor=111339" alt="Live Site: binharold.github.io/qdaywatch"></a>
   <img src="https://img.shields.io/badge/Starknet-Mainnet%20Scanner-9db8ff?style=flat-square&labelColor=111339" alt="Starknet Mainnet Scanner">
   <img src="https://img.shields.io/badge/Sepolia%20Demo-ECDSA%20%2B%20Falcon--512-7fe0b0?style=flat-square&labelColor=111339" alt="Sepolia Demo: ECDSA + Falcon-512">
   <img src="https://img.shields.io/badge/Site-Zero%20Build%20Step-f2b84b?style=flat-square&labelColor=111339" alt="Zero Build Step Site">
@@ -16,6 +17,7 @@
 </p>
 
 <p>
+  <a href="https://binharold.github.io/qdaywatch/">Live Site</a> ·
   <a href="#mainnet-scanner">Mainnet Scanner</a> ·
   <a href="#cryptography--verification-cost">Cryptography &amp; Gas</a> ·
   <a href="#sepolia-upgrade-demo">Sepolia Upgrade Demo</a> ·
@@ -231,10 +233,11 @@ npm run test:chain    # read-only Sepolia checks: simulates Argent, Braavos & OZ
 
 ## Deploy
 
-- **Git (recommended, includes `/api/rpc` relay):** Push this repository and choose **Add new site → Import an existing project** in Netlify. Leave the build command empty; `netlify.toml` publishes `.` and configures `netlify/functions`.
-- **Drag and drop:** Drop the repository folder onto `https://app.netlify.com/drop`. The scanner and Sepolia demo work, while `/api/rpc` is omitted so the browser queries public nodes directly.
-- **Optional private mainnet node:** Set `STARKNET_RPC_URL` in Netlify (**Site configuration → Environment variables**) to a keyed Starknet mainnet RPC URL. The relay tries it first without exposing the key to the browser.
-- **After the first deploy:** Link previews need an absolute image URL. In `index.html`, update `content="/og.png"` to `content="https://YOUR-SITE.netlify.app/og.png"`.
+- **GitHub Pages:** Live at [`https://binharold.github.io/qdaywatch/`](https://binharold.github.io/qdaywatch/), served directly from branch `main` (`/` root) with `.nojekyll` and relative asset paths. Because GitHub Pages hosts static files only, `/api/rpc` is skipped on `*.github.io` and the browser queries public Starknet RPC nodes directly.
+- **Netlify via Git (recommended when you want the `/api/rpc` relay):** Push this repository and choose **Add new site → Import an existing project** in Netlify. Leave the build command empty; `netlify.toml` publishes `.` and configures `netlify/functions`.
+- **Netlify drag and drop:** Drop the repository folder onto `https://app.netlify.com/drop`. The scanner and Sepolia demo work, while `/api/rpc` is omitted so the browser queries public nodes directly.
+- **Optional private mainnet node (Netlify):** Set `STARKNET_RPC_URL` in Netlify (**Site configuration → Environment variables**) to a keyed Starknet mainnet RPC URL. The relay tries it first without exposing the key to the browser.
+- **Link previews (`og:image`):** `index.html` already points `og:image` to `https://binharold.github.io/qdaywatch/og.png`. If you deploy under a different domain, update that `content` URL to match your host.
 
 ## Known Limitations & Security Notes
 
